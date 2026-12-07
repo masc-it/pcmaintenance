@@ -21,7 +21,7 @@ REGULAR = 1
 DIRECTORY = 2
 OTHER = 0
 
-# (name, kind, st_dev, inode, link count, allocated bytes, mtime seconds)
+# (name, kind, st_dev, inode, link count, allocated bytes, mtime nanoseconds)
 Entry = tuple[str, int, int, int, int, int, int]
 # Entries plus the number of entries whose metadata could not be read.
 Listing = tuple[list[Entry], int]
@@ -53,7 +53,7 @@ def list_dir_portable(path: str) -> Listing:
                     st.st_ino,
                     st.st_nlink,
                     st.st_blocks * 512,
-                    int(st.st_mtime),
+                    st.st_mtime_ns,
                 )
             )
     return entries, failures
@@ -160,7 +160,7 @@ class _BulkLister:
                         dev,
                         objtype,
                         mtime,
-                        _nsec,
+                        nsec,
                         inode,
                         links,
                         allocated,
@@ -180,7 +180,15 @@ class _BulkLister:
                         else:
                             kind = OTHER
                         entries.append(
-                            (name, kind, dev, inode, links, allocated, mtime)
+                            (
+                                name,
+                                kind,
+                                dev,
+                                inode,
+                                links,
+                                allocated,
+                                mtime * 10**9 + nsec,
+                            )
                         )
                     offset += length
         finally:

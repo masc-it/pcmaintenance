@@ -11,9 +11,12 @@ filesystem is an explicit, confirmed move of stale Python envs and
 The PEP 723 launcher (`apps/diskhog.py`) uses `uv` to install the local
 package and its dependencies. Keep the launcher inside the checkout; it
 can be invoked from any working directory. Requires Python 3.12+ and `uv`.
-Finder integration requires macOS.
+Linux and macOS support both the TUI and `--print`. On Ubuntu, the optional
+file-manager action uses `xdg-open`; copying paths uses `wl-copy` on Wayland
+or `xsel`/`xclip` on X11. Neither action is needed to browse over SSH.
+To install missing helpers: `sudo apt install xdg-utils wl-clipboard xsel libglib2.0-bin`.
 
-Add to `~/.zshrc`, replacing `/path/to/pc_maintenance` with your checkout path:
+Add to `~/.bashrc` or `~/.zshrc`, replacing `/path/to/pc_maintenance` with your checkout path:
 
 ```sh
 alias diskhog-tui='uv run --script /path/to/pc_maintenance/apps/diskhog.py'
@@ -53,7 +56,7 @@ footer lists the keys that apply to the current view.
 | `↵` | in Hotspots and Files, show the item in Browse |
 | `/`, `esc` | filter the current list, clear the filter |
 | `s` | cycle the sort (or click a column title) |
-| `o`, `c` | reveal in Finder, copy the path |
+| `o`, `c` | open in file manager (Linux: containing directory for files), copy the path |
 | `x` | in Hotspots, move stale envs to the Trash (see below) |
 | `r`, `e` | rescan, list unreadable paths |
 | `?`, `q` | help, quit |
@@ -80,12 +83,12 @@ footer lists the keys that apply to the current view.
   scanned a 4.7M-file home directory about 2.5× faster than `scandir` plus
   `lstat` (38s vs 93s). Other systems use the portable path.
 - Unreadable folders are marked in Browse; `e` lists them. If access was
-  denied, give the terminal Full Disk Access and rescan.
+  denied, check directory permissions (or Full Disk Access on macOS) and rescan.
 - Cache: the last scan shows immediately with its age; a fresh scan starts
   automatically if it is older than `--cache-ttl-hours` (24h). While a
   rescan runs the old data stays visible, dimmed, and the views keep their
   folder, selection, sort, and filter when it finishes. Stored in
-  `~/.cache/diskhog/`. The cache uses pickle: do not load caches from
+  `~/.cache/diskhog/` (Linux honors `XDG_CACHE_HOME`). The cache uses pickle: do not load caches from
   untrusted sources or share cache files, which contain private paths.
 - Nothing is ever deleted. The app writes its own scan cache unless
   `--no-cache` is used, and moves folders to the Trash only as described
@@ -103,8 +106,12 @@ confirm; `space` deselects a row and `a` toggles all.
   run, is never offered.
 - **`node_modules`**: only the outermost one per project.
 - Right before moving, each folder is checked again and skipped if it is
-  gone, no longer an env, or changed since the scan.
-- Folders go to the macOS Trash (`/usr/bin/trash`, or Finder on macOS
+  gone, no longer an env, or its directory identity or modification time differs
+  from the scan. This check does not rescan files nested inside the folder.
+- On Linux, `gio trash` moves folders to the desktop Trash. If the filesystem
+  or helper cannot trash a folder, the move fails; there is no delete fallback.
+  The home Trash hotspot uses `$XDG_DATA_HOME/Trash` (default `~/.local/share/Trash`).
+- On macOS, folders go to the Trash (`/usr/bin/trash`, or Finder on macOS
   older than 15), so they can be restored. The space is freed when the
   Trash is emptied. Rebuild an env with `uv sync` or `npm install`.
 
@@ -119,7 +126,7 @@ src/pc_maintenance/diskhog/
     analysis.py                   # hotspot categories and largest files
     cache.py                      # local scan persistence
     cleanup.py                    # stale env detection and moving to Trash
-    operations.py                 # Finder, clipboard, and Trash integration
+    operations.py                 # desktop file manager, clipboard, and Trash integration
     formatting.py                 # sizes, ages, bars, and paths
     cli.py                        # arguments and headless output
     tui/

@@ -161,7 +161,7 @@ HELP = [
     ("Find", [("/", "filter"), ("esc", "clear filter"), ("s", "sort")]),
     (
         "Act",
-        [("↵", "show in Browse"), ("o", "reveal in Finder"), ("c", "copy path")],
+        [("↵", "show in Browse"), ("o", "open in file manager"), ("c", "copy path")],
     ),
     ("Scan", [("r", "rescan"), ("e", "unreadable paths"), ("q", "quit")]),
     ("Hotspots", [("x", "move stale envs to Trash")]),

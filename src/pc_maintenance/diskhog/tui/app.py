@@ -20,7 +20,7 @@ from ..analysis import analyze, hotspot_total, ranked_categories
 from ..cache import load_cache, save_cache
 from ..cleanup import Candidate, CleanupReport, detach, run_cleanup, stale_environments
 from ..formatting import human_age, human_size, pretty_path
-from ..operations import copy_to_clipboard, move_to_trash, open_in_finder
+from ..operations import copy_to_clipboard, move_to_trash, open_in_file_manager
 from ..scanner import Scanner, ScanResult
 from .panes import BrowsePane, FilesPane, HotspotsPane, Pane, ScanView
 from .widgets import CleanupDialog, Clickable, ErrorsDialog, HelpDialog, meter
@@ -107,7 +107,7 @@ class DiskHogApp(App):
         Binding("enter,g", "goto", "Show in Browse", key_display="↵", priority=True),
         Binding("slash", "filter", "Filter", key_display="/"),
         Binding("s", "sort", "Sort"),
-        Binding("o", "reveal", "Reveal in Finder"),
+        Binding("o", "reveal", "Open in file manager"),
         Binding("x", "cleanup", "Clean up"),
         Binding("question_mark", "help", "Help", key_display="?"),
         Binding("escape", "clear_filter", "Clear filter", key_display="esc"),
@@ -486,10 +486,9 @@ class DiskHogApp(App):
         self._refresh_bindings_if_changed()
         noun = "folder" if len(chosen) == 1 else "folders"
         self.notify(f"Moving {len(chosen)} {noun} to the Trash…")
-        scanned_at = self.view.result.timestamp
 
         def work() -> None:
-            report = run_cleanup(chosen, scanned_at=scanned_at, trash=move_to_trash)
+            report = run_cleanup(chosen, trash=move_to_trash)
             self.call_from_thread(self._on_cleanup_done, report)
 
         threading.Thread(target=work, daemon=True).start()
@@ -551,9 +550,9 @@ class DiskHogApp(App):
             self.notify(f"No longer exists: {pretty_path(path)}", severity="error")
             return
         try:
-            open_in_finder(path)
+            open_in_file_manager(path)
         except (OSError, subprocess.CalledProcessError) as exc:
-            self.notify(f"Could not open Finder: {exc}", severity="error")
+            self.notify(f"Could not open file manager: {exc}", severity="error")
 
     def action_copy_path(self) -> None:
         node = self.pane.selected()

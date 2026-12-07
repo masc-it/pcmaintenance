@@ -105,13 +105,13 @@ def test_recheck_skips_folders_that_changed_or_vanished(workspace, scan):
     modules = candidates[str(workspace / "old" / "node_modules")]
     custom = candidates[str(workspace / "old" / "env-custom")]
 
-    assert recheck(env, scanned_at=result.timestamp) is None
+    assert recheck(env) is None
     (workspace / "old" / "node_modules" / "new-pkg").mkdir()
-    assert recheck(modules, scanned_at=result.timestamp) == "changed since the scan"
+    assert recheck(modules) == "changed since the scan"
     (workspace / "old" / "env-custom" / "main.py").write_text("new user file")
-    assert recheck(custom, scanned_at=result.timestamp) == "no longer a Python env"
+    assert recheck(custom) == "no longer a Python env"
     os.rename(workspace / "old" / ".venv", workspace / "old" / "moved")
-    assert recheck(env, scanned_at=result.timestamp) == "no longer exists"
+    assert recheck(env) == "no longer exists"
 
 
 def test_run_cleanup_reports_moved_skipped_and_failed(workspace, scan):
@@ -126,7 +126,7 @@ def test_run_cleanup_reports_moved_skipped_and_failed(workspace, scan):
             raise subprocess.CalledProcessError(5, "trash", stderr=b"oops\nDenied")
         trashed.append(path)
 
-    report = run_cleanup(candidates, scanned_at=result.timestamp, trash=trash)
+    report = run_cleanup(candidates, trash=trash)
 
     assert trashed == [str(workspace / "old" / ".venv")]
     assert [c.path for c in report.moved] == trashed
@@ -156,6 +156,7 @@ def test_detach_removes_node_and_updates_ancestors(workspace, scan):
 
 @pytest.mark.parametrize("has_tool", [True, False])
 def test_move_to_trash_uses_trash_tool_or_finder(monkeypatch, has_tool):
+    monkeypatch.setattr(operations.sys, "platform", "darwin")
     calls = []
     monkeypatch.setattr(
         operations.os.path, "exists", lambda p: has_tool and p == operations.TRASH_TOOL

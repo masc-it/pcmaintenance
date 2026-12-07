@@ -7,7 +7,9 @@ import itertools
 import os
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
+from .paths import cache_home, data_home
 from .scanner import Node
 
 MIN_HOTSPOT_SIZE = 1 * 1024 * 1024  # ignore hotspot instances < 1 MiB
@@ -34,7 +36,6 @@ NAME_CATEGORIES = {
 
 
 SPECIAL_HOTSPOTS = [
-    (".cache", "System & app caches", True, {"huggingface"}),
     ("Library/Caches", "System & app caches", True, None),
     (".npm", "System & app caches", False, None),
     (".yarn", "System & app caches", False, None),
@@ -125,7 +126,7 @@ def _by_size(node: Node) -> int:
 
 def _node_at(root: Node, rel: str) -> Node | None:
     n: Node | None = root
-    for part in rel.split("/"):
+    for part in Path(rel).parts:
         if n is None or n.children is None:
             return None
         n = next((c for c in n.children if c.is_dir and c.name == part), None)
@@ -143,7 +144,18 @@ def analyze(root: Node, top_n: int = 300) -> Hotspots:
         cats[cat].append(node)
 
     # Specific well-known paths first (more precise than the name walk).
-    for rel, cat, expand, exclude in SPECIAL_HOTSPOTS:
+    cache = cache_home()
+    locations = [
+        (cache, "System & app caches", True, {"huggingface"}),
+        (data_home() / "Trash", "Trash", False, None),
+    ]
+    root_path = Path(root.path())
+    specials = [
+        (str(path.relative_to(root_path)), cat, expand, exclude)
+        for path, cat, expand, exclude in locations
+        if path.is_relative_to(root_path)
+    ]
+    for rel, cat, expand, exclude in [*specials, *SPECIAL_HOTSPOTS]:
         n = _node_at(root, rel)
         if n is None:
             continue
@@ -155,7 +167,12 @@ def analyze(root: Node, top_n: int = 300) -> Hotspots:
             register(cat, n)
 
     # HuggingFace cache: one instance per model / dataset.
-    hf = _node_at(root, ".cache/huggingface")
+    hf_path = cache / "huggingface"
+    hf = (
+        _node_at(root, str(hf_path.relative_to(root_path)))
+        if hf_path.is_relative_to(root_path)
+        else None
+    )
     if hf is not None:
         for c in hf.children or []:
             if c.name == "hub" and c.children:

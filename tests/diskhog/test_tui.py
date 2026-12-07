@@ -60,8 +60,8 @@ def browse_names(app):
 
 def test_cached_scan_views_and_reveal(tree_result, monkeypatch):
     app = cached_app(tree_result, monkeypatch)
-    open_in_finder = Mock()
-    monkeypatch.setattr(tui, "open_in_finder", open_in_finder)
+    open_manager = Mock()
+    monkeypatch.setattr(tui, "open_in_file_manager", open_manager)
 
     async def exercise(pilot):
         assert app.result_is_cached
@@ -74,7 +74,7 @@ def test_cached_scan_views_and_reveal(tree_result, monkeypatch):
         files = app.query_one(FilesPane).files
         assert files[0].name == "large.bin"
         await pilot.press("o")
-        open_in_finder.assert_called_once_with(files[0].path())
+        open_manager.assert_called_once_with(files[0].path())
         notify = Mock()
         monkeypatch.setattr(app, "notify", notify)
         await pilot.press("d")

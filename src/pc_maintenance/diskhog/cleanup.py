@@ -55,9 +55,9 @@ def environment_kind(node: Node) -> str | None:
 def stale_environments(
     root: Node, *, now: float, older_than: float = STALE_AFTER
 ) -> list[Candidate]:
-    """Environments whose contents have not changed for \`\`older_than\`\` seconds.
+    """Environments whose contents have not changed for ``older_than`` seconds.
 
-    Opaque folders are never descended into, so a \`\`node_modules\`\` nested in
+    Opaque folders are never descended into, so a ``node_modules`` nested in
     another one (or in a venv) is part of its parent, not a separate entry.
     """
     found: list[Candidate] = []
@@ -80,7 +80,7 @@ def stale_environments(
     return found
 
 
-def recheck(candidate: Candidate, *, scanned_at: float) -> str | None:
+def recheck(candidate: Candidate) -> str | None:
     """Why the folder must be skipped now, or None if it is still safe."""
     try:
         st = os.lstat(candidate.path)
@@ -102,7 +102,7 @@ def recheck(candidate: Candidate, *, scanned_at: float) -> str | None:
         and os.path.basename(candidate.path) != NODE_MODULES
     ):
         return "no longer node_modules"
-    if st.st_mtime > scanned_at:
+    if (st.st_dev, st.st_ino, st.st_mtime_ns) != candidate.node.dir_snapshot:
         return "changed since the scan"
     return None
 
@@ -110,12 +110,11 @@ def recheck(candidate: Candidate, *, scanned_at: float) -> str | None:
 def run_cleanup(
     candidates: Iterable[Candidate],
     *,
-    scanned_at: float,
     trash: Callable[[str], None] = move_to_trash,
 ) -> CleanupReport:
     report = CleanupReport()
     for candidate in candidates:
-        reason = recheck(candidate, scanned_at=scanned_at)
+        reason = recheck(candidate)
         if reason is not None:
             report.skipped.append((candidate, reason))
             continue
@@ -129,7 +128,7 @@ def run_cleanup(
 
 
 def detach(node: Node) -> int:
-    """Remove \`\`node\`\` from its scan tree; return the number of files removed."""
+    """Remove ``node`` from its scan tree; return the number of files removed."""
     parent = node.parent
     assert parent is not None and parent.children is not None
     parent.children.remove(node)

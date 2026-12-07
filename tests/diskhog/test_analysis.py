@@ -27,7 +27,9 @@ def test_named_directories_and_models_are_classified():
     assert result.top_files == [(60 * MIB, model)]
 
 
-def test_huggingface_cache_is_not_also_a_generic_cache():
+def test_huggingface_cache_is_not_also_a_generic_cache(monkeypatch):
+    monkeypatch.setenv("HOME", "/scan")
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     root = Node("/scan", is_dir=True)
     cache = add(root, ".cache", is_dir=True)
     generic = add(cache, "pip", 2 * MIB, is_dir=True)
@@ -52,6 +54,18 @@ def test_largest_files_are_sorted_limited_and_handle_equal_sizes():
 
     assert [size for size, _ in result.top_files] == [4 * MIB, 3 * MIB, 3 * MIB]
     assert {node for _, node in result.top_files} == {first, second, largest}
+
+
+def test_xdg_hotspots(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setenv("XDG_CACHE_HOME", "/scan/cache")
+    monkeypatch.setenv("XDG_DATA_HOME", "/scan/share")
+    root = Node("/scan", is_dir=True)
+    cache = add(root, "cache", is_dir=True)
+    pip = add(cache, "pip", 2 * MIB, is_dir=True)
+    data = add(root, "share", is_dir=True)
+    trash = add(data, "Trash", 3 * MIB, is_dir=True)
+    assert analyze(root).categories == {"System & app caches": [pip], "Trash": [trash]}
 
 
 def test_empty_tree():

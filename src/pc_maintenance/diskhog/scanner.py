@@ -79,6 +79,7 @@ class Node:
         "file_count",
         "mtime",
         "is_venv",
+        "dir_snapshot",
     )
 
     def __init__(
@@ -101,6 +102,7 @@ class Node:
         self.file_count = 0 if is_dir else 1
         # Newest modification time (epoch seconds) anywhere in the subtree.
         self.mtime = mtime
+        self.dir_snapshot: tuple[int, int, int] | None = None
         self.is_venv = False  # an opaque Python environment (has pyvenv.cfg)
 
     def path(self) -> str:
@@ -302,7 +304,8 @@ class Scanner:
         children: list[Node] = []
         tasks: list = []
         names: set[str] | None = None
-        for name, kind, dev, inode, links, allocated, mtime in entries:
+        for name, kind, dev, inode, links, allocated, mtime_ns in entries:
+            mtime = mtime_ns // 10**9
             if mtime > newest:
                 newest = mtime
             if kind == DIRECTORY:
@@ -315,6 +318,7 @@ class Scanner:
                         names = {entry[0] for entry in entries}
                     opaque = "Cargo.toml" in names
                 child = Node(name, node, allocated, True, opaque, mtime)
+                child.dir_snapshot = (dev, inode, mtime_ns)
                 children.append(child)
                 tasks.append(
                     (child, _child_path(path, name), child if opaque else None)
@@ -355,7 +359,8 @@ class Scanner:
         total = files = 0
         newest = 0
         tasks: list = []
-        for name, kind, dev, inode, links, allocated, mtime in entries:
+        for name, kind, dev, inode, links, allocated, mtime_ns in entries:
+            mtime = mtime_ns // 10**9
             if mtime > newest:
                 newest = mtime
             if kind == DIRECTORY:

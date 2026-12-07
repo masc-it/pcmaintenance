@@ -7,12 +7,13 @@ import pickle
 import sys
 from pathlib import Path
 
+from .paths import cache_home
 from .scanner import ScanResult
 
-CACHE_VERSION = 4
+CACHE_VERSION = 5
 
 
-CACHE_DIR = Path.home() / ".cache" / "diskhog"
+CACHE_DIR = cache_home() / "diskhog"
 
 
 def _cache_file(root_path: str) -> Path:
